@@ -1,5 +1,9 @@
 # 看山心屿 · MindHarbor
 
+[打开评审 Demo](https://jihuai-better.github.io/mind-harbor-kanshan/) · [产品说明计划书（PDF）](https://jihuai-better.github.io/mind-harbor-kanshan/product-plan.pdf) · [演示视频（MP4）](https://jihuai-better.github.io/mind-harbor-kanshan/demo.mp4)
+
+当前 GitHub Pages 版本使用端侧规则处理文字对话，主题卡链接到知乎搜索结果。实时模型和知乎 CLI 需要另行部署后端并配置相应服务。可运行 `npm run build:pages` 复现该静态构建。
+
 > **融合循证 CBT 认知行为疗法、情绪颗粒度觉察、临床生命安全护栏与知乎真实同频微光的温情 AI 心理陪伴室**  
 > **知乎黑客松 S3 · 湾区共创季｜赛道二：AI × 陪伴与交互**  
 > **团队背景：清华大学生物医学工程（BME）**
