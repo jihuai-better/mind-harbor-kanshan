@@ -1,133 +1,255 @@
 import {
-  analyzeEmotionGranularity,
   assessCrisisRisk,
   detectCognitiveDistortions,
-  determineTherapyStage,
-  THERAPY_STAGE_META,
-} from '../clinical/cbtEngine';
-import type { CounselorReplyPayload } from '../clinical/types';
-import { matchBeaconCluster } from '../data/zhihuBeacons';
+} from "../clinical/cbtEngine";
+import type {
+  ChatMessage,
+  CounselorReplyPayload,
+  ZhihuBeaconCard,
+} from "../clinical/types";
+import {
+  generalScene,
+  scenes,
+  shortQuote,
+  type Pace,
+  type Scene,
+} from "../data/postoffice";
+import { ZHIHU_BEACON_CLUSTERS } from "../data/zhihuBeacons";
+import { probeScene } from "./islandModel";
 
-export async function sendCounselorMessage(
-  message: string,
-  history: Array<{ role: 'user' | 'counselor'; text: string }>,
-  releasedDistortionIds: string[]
-): Promise<CounselorReplyPayload> {
-  if (import.meta.env.MODE !== 'pages') {
-    try {
-      const resp = await fetch('/api/counselor-chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message, history, releasedDistortionIds }),
-        signal: AbortSignal.timeout(10500),
-      });
-      if (resp.ok) {
-        return (await resp.json()) as CounselorReplyPayload;
-      }
-    } catch {
-      // Continue with the browser engine when the backend is unavailable.
-    }
-  }
-
-  // Client-side fallback guarantees 100% availability even without backend server
-  const userTurns = [...history.filter((h) => h.role === 'user').map((h) => h.text), message];
-  const combined = userTurns.join(' ');
-  const crisis = assessCrisisRisk(combined);
-  const { emotions, emotionalLoad } = analyzeEmotionGranularity(
-    combined,
-    userTurns.length,
-    releasedDistortionIds.length
-  );
-  const distortions = detectCognitiveDistortions(combined);
-  const stage = determineTherapyStage(userTurns.length);
-  const cluster = matchBeaconCluster(combined);
-
-  if (crisis.level === 'urgent') {
+export interface IslandReply {
+  body: string;
+  prompt: string;
+  suggestions: string[];
+  scene: Scene;
+  urgent: boolean;
+  model: string;
+  beacons: ZhihuBeaconCard[];
+  reframe: string;
+  question: string;
+  letter: string;
+}
+const greetings =
+  /^(你好|嗨|哈喽|在吗|hi|hello|您好|试试)[呀啊嘛么吗？?！!。\s]*$/i;
+const stopAsking = /不想说|先听我说|不用问|不想回答|别问|安静一会/;
+const joy =
+  /好开心|太开心|很开心|终于成功|拿到.{0,4}offer|好高兴|好消息|考上了|升职了|通过答辩/;
+const gratitude =
+  /^(谢谢|好多了|好一点了|感觉好多了|嗯嗯|谢谢你听我说)[你啦啊了。！!\s]*$/;
+function localWords(
+  text: string,
+  prior: ChatMessage[],
+  pace: Pace,
+  scene: Scene,
+) {
+  const earlier = prior.filter((m) => m.role === "user");
+  const latest = shortQuote(text);
+  const changed =
+    earlier.length > 0 && earlier[earlier.length - 1].text === text;
+  if (greetings.test(text))
     return {
-      mode: 'clinical_cbt_engine',
-      modeLabel: '生命守护协议 · 临床安全优先',
-      stage: 'empathy',
-      stageTitle: '生命安全守护 · 此刻先让专业力量接住你',
-      replyText: `${crisis.guardianMessage}\n\n请优先拨打右侧的 12356 全国免费心理援助热线或深圳 24 小时热线 400-995-995-9，让真实专业的守护者陪你度过今晚。`,
-      reflectionPrompt: '你愿意现在喝一口温水，并联系 12356 或身边信任的一个人吗？',
-      suggestedReplies: ['谢谢你，我先喝口温水缓一缓', '我会联系 12356 或信任的朋友'],
-      emotions,
-      emotionalLoad: 92,
-      distortions,
-      crisis,
-      themeLabel: cluster.label,
-      beacons: cluster.beacons,
-      letterDraft: {
-        salutation: '给此刻正在坚持的你：',
-        body: '你的痛苦值得被真实而专业地托住，请拨打 12356，让温暖的人声陪你等到天亮。',
-        unpackedThought: '寻求帮助是最有勇气的自我保护。',
-        zhihuLightQuote: '黑夜再长，只要发出求助信号，就会有温柔的手伸向你。',
-        tomorrowTinyCare: '拨打 12356 或预约线下专业心理支持。',
-      },
-      pipelineTrace: [
-        {
-          step: '1. BME 临床安全护栏',
-          module: '端侧危机识别引擎',
-          status: 'computed',
-          durationMs: 6,
-          summary: '已触发一级生命安全守护，置顶全国 12356 与深圳 24 小时援助热线',
-        },
-      ],
+      body: "你好，我是看山。很高兴在岛上收到你的来信。今天有什么想聊的？",
+      prompt: "",
+      suggestions: ["我想分享一件开心的事", "有件小事一直放不下"],
+    };
+  if (stopAsking.test(text))
+    return {
+      body: "好，这里给你留着。想写多少都可以，也可以先安静一会儿。",
+      prompt: "",
+      suggestions: [],
+    };
+  if (joy.test(text))
+    return {
+      body:
+        "「" +
+        latest +
+        "」——这份高兴也值得留一张明信片。听起来，这件事对你很有分量。",
+      prompt: "最想把哪个瞬间记下来？",
+      suggestions: ["我想记住听到消息时的那一刻"],
+    };
+  if (gratitude.test(text))
+    return {
+      body: "收到。我们可以先停在这里，也可以把你喜欢的一句话留进回信。",
+      prompt: "",
+      suggestions: [],
+    };
+  if (changed)
+    return {
+      body: "你又写了一次「" + latest + "」。我先在这里多停一会儿。",
+      prompt: "",
+      suggestions: [],
+    };
+  if (/先停在这里|想先慢慢讲|继续讲下去/.test(text))
+    return {
+      body: text.includes("停")
+        ? "好，就先停在这里。等你想再说时，我们可以接着这封信写。"
+        : "你接着写，我读着。先从那个最清楚的小细节说起也好。",
+      prompt: "",
+      suggestions: [],
+    };
+  if (text === scene.choice) {
+    const follow: Record<string, string> = {
+      "gba-loneliness":
+        "那我先问你一句：今天累不累？有时真正想要的，是有人记得问，问完也肯留些时间听。",
+      "imposter-academic":
+        "准备了许久，却偏偏卡在汇报的那一刻，难怪回想起来会懊恼。你花在准备上的那些时间，并没有随着那几秒一起消失。",
+      "family-boundary":
+        "你其实已经想好了想说什么：先听我讲讲我的打算。这句话里，既有自己的主意，也给家人留了参与的位置。",
+      "insomnia-anxiety":
+        "脑子已经替明天排演了一次失败，身体还躺在今天的床上。我们可以先把这个「万一」写在信纸上。",
+      "relationship-grief":
+        "原来最舍不得的，是睡前那句有人回应的晚安。一个小小的习惯空出来，夜里尤其容易感觉到。",
+      "social-burnout":
+        "「让我先看看有没有时间」已经是一句很清楚的回应了。你给自己留出了做决定的几分钟。",
+    };
+    return {
+      body: follow[scene.id] ?? "我读到了，你可以接着说。",
+      prompt: pace === "reflect" ? scene.question : "",
+      suggestions: ["我想试着换个说法", "我想先停在这里"],
     };
   }
-
-  const stageMeta = THERAPY_STAGE_META[stage];
-  const topEmotion = emotions[0]?.label || '疲惫与委屈';
-  const topDist = distortions[0];
-
+  if (/想试着换个说法/.test(text))
+    return {
+      body:
+        "我们拿刚才那件事试一下：「" +
+        scene.takeaway +
+        "」这句话里，有哪个词不像你会说的？你可以在「我的信笺」改写，只留下自己相信的部分。",
+      prompt: "",
+      suggestions: [],
+    };
+  if (!earlier.length)
+    return {
+      body:
+        scene === generalScene
+          ? "「" + latest + "」。" + scene.opening
+          : scene.opening,
+      prompt: pace === "reflect" ? scene.question : "",
+      suggestions: [scene.choice, "我想先慢慢讲"],
+    };
+  if (pace === "reflect")
+    return {
+      body:
+        "你刚写下「" +
+        latest +
+        "」。把它和最初那句「" +
+        shortQuote(earlier[0].text, 18) +
+        "」放在一起看，哪一句更接近你现在真正想说的话？",
+      prompt: "你也可以在手边的信笺上写一个自己的版本。",
+      suggestions: ["我想试着换个说法", "我还是想先说说经过"],
+    };
+  const previous = shortQuote(earlier[earlier.length - 1].text, 19);
+  const body =
+    earlier.length === 1
+      ? "刚才你写到「" +
+        previous +
+        "」，现在又补了一句「" +
+        latest +
+        "」。这句补充，我也记在这封信里了。"
+      : "我读到了你这句「" + latest + "」。我们可以在这个细节上多停一会儿。";
   return {
-    mode: 'clinical_cbt_engine',
-    modeLabel: 'Zero-Key · 端侧循证 CBT 陪伴引擎',
-    stage,
-    stageTitle: stageMeta.title,
-    replyText:
-      stage === 'empathy'
-        ? `先别急着逼自己立刻好起来，把心里的重量轻轻放在心屿里，我给你倒一杯热茶。\n\n听完你的话，我能很真切地感受到你积压已久的「${topEmotion}」。白天已经扛了那么多体面与压力，今晚允许自己软弱一会儿，一点也不丢人。`
-        : stage === 'explore'
-          ? `谢谢你愿意多说这一层。把你的感受轻轻拆开看，最沉的是「${topEmotion}」，底下还藏着渴望被稳稳理解的温柔需要。\n\n我也为你点亮了知乎上关于「${cluster.label}」的 3 盏同频微光——在右侧随时可以看看，这世上有很多同路人也曾走过相似的长夜。`
-          : stage === 'reframe'
-            ? `刚才让你这么痛的，不只是事情本身，还有大脑在疲惫时悄悄启动的「${topDist?.name || '高标准自压'}」。\n\n试着把那句严厉的话轻轻换成：「${topDist?.balancedThought || '眼前的波折不等于对我整个人生的否定。'}」你也可以在右侧卡片亲手点击松绑它。`
-            : `能感受到你心里紧绷的弦慢慢松开了些，这正是自我疗愈真正发生的时刻。\n\n明天不用做宏大改变，只送给自己一件很小的好事：${cluster.tomorrowTinyCare}。记得点击右上角领取今夜专属的《心屿手账回信》。`,
-    reflectionPrompt:
-      topDist?.socraticQuestion || '此刻压在你心口最重的那句话，愿意悄悄告诉看山吗？',
-    suggestedReplies: [
-      '其实我最怕的是自己一直这么撑不下去',
-      '如果是好朋友遇到这事，我确实不会这么苛责他',
-      '我感觉稍微松了口气，想看看今夜心屿回信',
-    ],
-    emotions,
-    emotionalLoad,
-    distortions,
-    crisis,
-    themeLabel: cluster.label,
-    beacons: cluster.beacons,
-    letterDraft: {
-      salutation: '致今晚来心屿歇脚的你：',
-      body: `谢谢你今晚诚实面对了心里的${topEmotion}。愿心屿的暖灯和知乎同路人的微光，陪你安稳睡个好觉。`,
-      unpackedThought: topDist?.balancedThought || '此刻很难熬，但不等于永远如此。',
-      zhihuLightQuote: cluster.zhihuLightQuote,
-      tomorrowTinyCare: cluster.tomorrowTinyCare,
-    },
-    pipelineTrace: [
-      {
-        step: '1. 情绪颗粒度 & CBT 解码',
-        module: '端侧循证心理引擎',
-        status: 'computed',
-        durationMs: 12,
-        summary: `主导情绪「${topEmotion}」 · 识别 ${distortions.length} 条认知模式`,
-      },
-      {
-        step: '2. 知乎同频微光检索',
-        module: '知乎专业心理与过来人库',
-        status: 'fallback',
-        durationMs: 22,
-        summary: `命中「${cluster.label}」3 盏可溯源微光`,
-      },
-    ],
+    body,
+    prompt:
+      earlier.length % 2 === 1 ? "这句话里，哪个地方最值得多说一点？" : "",
+    suggestions:
+      earlier.length % 2 === 1 ? ["我想继续讲下去", "我想先停在这里"] : [],
   };
+}
+export async function sendLetter(
+  text: string,
+  history: ChatMessage[],
+  pace: Pace,
+  previous?: Scene,
+): Promise<IslandReply> {
+  const urgent =
+    assessCrisisRisk(
+      [
+        ...history.filter((m) => m.role === "user").map((m) => m.text),
+        text,
+      ].join(" "),
+    ).level === "urgent";
+  if (urgent)
+    return {
+      body: "谢谢你把这件事说出来。眼下先照顾你的安全。如果身边有可能伤到自己的东西，请与它拉开距离，尽快到有人在的地方，联系一位可信任的人陪着你。如果你已经受伤或有立即行动的危险，请马上联系当地急救。",
+      prompt: "你现在身边有可以马上联系的人吗？",
+      suggestions: [],
+      scene: generalScene,
+      urgent: true,
+      model: "安全规则优先",
+      beacons: [],
+      reframe: "",
+      question: "",
+      letter: "此刻最重要的是让现实中的人知道你需要陪伴。",
+    };
+  const match = await probeScene(text);
+  const ranked = ZHIHU_BEACON_CLUSTERS.map((c) => ({
+    id: c.id,
+    score: c.keywords.reduce((sum, k) => sum + (text.includes(k) ? 1 : 0), 0),
+  })).sort((a, b) => b.score - a.score);
+  const semantic = match.score >= 0.49 && match.margin >= 0.065;
+  const followUp =
+    previous &&
+    (previous.choice === text ||
+      /^我想(试着换个说法|先慢慢讲|继续讲下去|先停在这里)/.test(text));
+  const id = followUp
+    ? previous.id
+    : greetings.test(text) || joy.test(text)
+      ? undefined
+      : ranked[0].score >= 2
+        ? ranked[0].id
+        : semantic
+          ? match.id
+          : ranked[0].score
+            ? ranked[0].id
+            : previous?.id;
+  const scene = scenes.find((s) => s.id === id) ?? generalScene;
+  const words = localWords(text, history, pace, scene);
+  const distortion = detectCognitiveDistortions(text)[0];
+  const reply: IslandReply = {
+    ...words,
+    scene,
+    urgent: false,
+    model: match.loaded ? "端侧语义检索" : "本地主题匹配",
+    beacons: ZHIHU_BEACON_CLUSTERS.find((c) => c.id === id)?.beacons ?? [],
+    reframe:
+      scene === generalScene
+        ? (distortion?.balancedThought ?? scene.takeaway)
+        : scene.takeaway,
+    question:
+      distortion?.socraticQuestion ??
+      "如果把这句话写给很要好的朋友，你会怎么写？",
+    letter:
+      "你在这封信里写下了「" +
+      shortQuote(text, 42) +
+      "」。谢谢你为自己停留了这几分钟。",
+  };
+  if (import.meta.env.MODE === "pages" || import.meta.env.MODE === "static")
+    return reply;
+  try {
+    const res = await fetch("/api/counselor-chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        message: text,
+        history: history.map(({ role, text }) => ({ role, text })),
+        pace,
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (res.ok) {
+      const live: CounselorReplyPayload = await res.json();
+      if (live.beacons?.some((b) => b.sourceTag === "zhihu-cli"))
+        reply.beacons = live.beacons;
+      if (live.mode === "live_llm_hybrid" || live.mode === "live_zhihu_llm")
+        Object.assign(reply, {
+          body: live.replyText,
+          prompt: live.reflectionPrompt,
+          suggestions: live.suggestedReplies,
+          letter: live.letterDraft.body,
+          model: "服务端模型",
+        });
+    }
+  } catch {
+    /* The local response is already complete. */
+  }
+  return reply;
 }

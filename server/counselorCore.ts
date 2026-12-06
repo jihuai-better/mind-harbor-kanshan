@@ -20,6 +20,7 @@ import { matchBeaconCluster } from '../src/data/zhihuBeacons.ts';
 const execFileAsync = promisify(execFile);
 
 export interface CounselorChatRequest {
+  pace?: 'listen' | 'reflect';
   message?: string;
   history?: Array<{ role: 'user' | 'counselor'; text: string }>;
   releasedDistortionIds?: string[];
@@ -80,7 +81,8 @@ async function tryLlmCounselorReply(
   history: Array<{ role: 'user' | 'counselor'; text: string }>,
   emotions: EmotionSlice[],
   distortions: CognitiveDistortion[],
-  themeLabel: string
+  themeLabel: string,
+  pace?: 'listen' | 'reflect'
 ): Promise<{
   replyText?: string;
   reflectionPrompt?: string;
@@ -122,7 +124,7 @@ async function tryLlmCounselorReply(
 匹配知乎同频主题：${themeLabel}`;
 
   const messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [
-    { role: 'system', content: `${systemPrompt}\n\n${contextSummary}` },
+    { role: 'system', content: `${systemPrompt}\n\n${contextSummary}\n用户选择的节奏优先于阶段建议。${pace==='listen'?'先听我说：只倾听和回应一个具体细节，不主动布置练习，reflectionPrompt 可以为空。':'陪我理一理：可以邀请用户试着用自己的话改写一个念头。'} 不自称执业心理师，不宣称症状改善。` },
     ...history.slice(-6).map((h) => ({
       role: (h.role === 'user' ? 'user' : 'assistant') as 'user' | 'assistant',
       content: h.text,
@@ -349,7 +351,8 @@ export async function handleCounselorChatRequest(
     history,
     emotions,
     distortions,
-    cluster.label
+    cluster.label,
+    body.pace
   );
   const fallbackReply = synthesizeClinicalStageReply(
     stage,
