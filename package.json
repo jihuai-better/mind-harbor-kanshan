@@ -1,0 +1,35 @@
+{
+  "name": "mind-harbor-kanshan",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "看山心屿 MindHarbor — 融合循证 CBT 认知行为疗法、情绪颗粒度觉察、临床危机守护与知乎真实同频微光的刘看山 AI 心理陪伴室（清华大学 BME · 知乎黑客松 S3）",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "build:pages": "tsc --noEmit && vite build --mode pages --base=/mind-harbor-kanshan/",
+    "preview": "vite preview",
+    "start": "tsx server/prodServer.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "lucide-react": "^0.562.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "tsx": "^4.20.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.0",
+    "@types/express": "^5.0.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "jsdom": "^27.0.0",
+    "tailwindcss": "^4.1.0",
+    "typescript": "^5.9.0",
+    "vite": "^7.0.0",
+    "vitest": "^4.0.0"
+  }
+}
