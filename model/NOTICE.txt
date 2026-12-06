@@ -1,0 +1,12 @@
+看山心屿使用的静态词向量子集
+
+来源　minishlab/potion-multilingual-128M
+模型卡　https://huggingface.co/minishlab/potion-multilingual-128M
+上游修订　73908c3438cf03b6a01bcb9611d62b23d0726f08
+上游模型声明 MIT 许可，随附 LICENSE.txt。
+
+加工方式　从原权重前 65,536 行保留纯中文词项，移除词首的 SentencePiece 空格符，
+重复形式优先使用无前缀权重。保留 4,062 个词项、每项 256 维，按行做 int8 对称量化。
+vectors.bin 前 4,062 个 float32 为逐行缩放系数，其余为行优先的 int8 向量。
+浏览器使用最长词项切分与平均向量方向进行情境检索。本实现是领域裁剪版本，
+没有复现上游的完整分词或通用评测结果。低区分度匹配使用主题词、上下文或开放式回复。
