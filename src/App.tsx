@@ -1,32 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import {
-  ArrowRight,
-  ArrowUpRight,
-  AudioLines,
-  BookOpen,
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  ClipboardList,
-  Compass,
-  Feather,
-  House,
-  LifeBuoy,
-  Mail,
-  MailOpen,
-  MessageCircle,
-  Mic,
-  Moon,
-  PencilLine,
-  Send,
-  SlidersHorizontal,
-  SquarePen,
-  Stamp,
-  Sun,
-  Users,
-  Volume2,
-  Waves,
-} from "lucide-react";
+import { InkIcon } from "./components/InkIcon";
 import type { ChatMessage } from "./clinical/types";
 import { CRISIS_HOTLINES } from "./clinical/cbtEngine";
 import { HarborAmbientAudio } from "./clinical/ambientAudio";
@@ -37,6 +10,7 @@ import { sendLetter, type IslandReply } from "./services/counselorService";
 import { warmModel } from "./services/islandModel";
 import { IslandDialog } from "./components/IslandDialog";
 import { IslandCheckin } from "./components/IslandCheckin";
+import { printAsset, type StampId } from "./data/postage";
 import { IslandPostcard } from "./components/IslandPostcard";
 
 type Panel =
@@ -58,8 +32,7 @@ type SpeechInput = {
   onend: (() => void) | null;
   onerror: (() => void) | null;
 };
-const avatarsrc = import.meta.env.BASE_URL + "kanshan.jpg";
-const sceneIcons = [House, BookOpen, Users, Moon];
+const avatarsrc = printAsset("stamp-kanshan");
 const sceneStyles = ["sage", "clay", "honey", "lilac"];
 const modalTitles = {
   about: "关于看山心屿",
@@ -73,7 +46,7 @@ const moods = ["有点累", "闷闷的", "不安", "松了一些", "还说不清
 function Avatar({ stamp = false }: { stamp?: boolean }) {
   return (
     <span className={stamp ? "fox-stamp" : "fox-avatar"} aria-hidden="true">
-      <img src={avatarsrc} alt="" />
+      <img src={stamp ? avatarsrc : printAsset("portrait")} alt="" />
     </span>
   );
 }
@@ -91,7 +64,7 @@ function PaceChoice({
         aria-pressed={pace === "listen"}
         onClick={() => change("listen")}
       >
-        <MessageCircle />
+        <InkIcon name="message" />
         先听我说
       </button>
       <button
@@ -99,7 +72,7 @@ function PaceChoice({
         aria-pressed={pace === "reflect"}
         onClick={() => change("reflect")}
       >
-        <Compass />
+        <InkIcon name="compass" />
         陪我理一理
       </button>
     </div>
@@ -123,6 +96,8 @@ export function App() {
     [speak, setSpeak] = useState(false),
     [mic, setMic] = useState(false),
     [status, setStatus] = useState("");
+  const [stamp, setStamp] = useState<StampId>("light");
+  const [includeQuote, setIncludeQuote] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null),
     log = useRef<HTMLDivElement>(null),
     audio = useRef<HarborAmbientAudio | null>(null),
@@ -157,7 +132,10 @@ export function App() {
     setHome(!messages.length);
     requestAnimationFrame(() => {
       input.current?.focus({ preventScroll: true });
-      input.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      input.current?.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+        block: "center",
+      });
     });
   }
   async function send(value = draft) {
@@ -222,6 +200,8 @@ export function App() {
     setMessages([]);
     setNote("");
     setNoteDraft("");
+    setStamp("light");
+    setIncludeQuote(false);
     setMood("");
     setTab("notes");
     setEditing(false);
@@ -323,7 +303,7 @@ export function App() {
             aria-label={mic ? "停止语音输入" : "语音输入"}
             onClick={toggleMic}
           >
-            <Mic />
+            <InkIcon name="mic" />
             {mic ? "正在听" : "语音"}
           </button>
           <button
@@ -332,7 +312,7 @@ export function App() {
             type="submit"
           >
             {landing ? "寄给看山" : "寄出"}
-            <Send />
+            <InkIcon name="send" />
           </button>
         </div>
       </form>
@@ -349,7 +329,7 @@ export function App() {
           如果你或身边的人正处于紧迫危险，请联系当地急救服务，或请身边可信任的人陪你前往急诊。
         </p>
         <div className="resource">
-          <LifeBuoy />
+          <InkIcon name="help" />
           <div>
             <b>{CRISIS_HOTLINES[0].name}</b>
             <p>中国大陆心理援助资源</p>
@@ -370,9 +350,7 @@ export function App() {
             aria-label="看山心屿首页"
             onClick={() => setHome(true)}
           >
-            <span className="brand-icon">
-              <Waves />
-            </span>
+            <span className="brand-icon"><img src={avatarsrc} alt="" /></span>
             <span>
               看山心屿<small>MindHarbor</small>
             </span>
@@ -382,17 +360,18 @@ export function App() {
               className={!panel ? "active" : ""}
               onClick={() => setHome(!hasSession)}
             >
-              <Mail />
+              <InkIcon name="mail" />
               夜邮局
             </button>
             <button
               className={panel === "letter" ? "active" : ""}
               onClick={() => setPanel("letter")}
             >
-              <Feather />
+              <InkIcon name="nib" />
               我的回信
             </button>
-            <button className="nav-about" onClick={() => setPanel("about")}>
+            <button className={"nav-about" + (panel === "about" ? " active" : "")} onClick={() => setPanel("about")}>
+              <InkIcon name="compass" />
               关于心屿
             </button>
           </nav>
@@ -400,9 +379,10 @@ export function App() {
             <button
               className={"sound" + (sound ? " on" : "")}
               aria-pressed={sound}
+              aria-label={sound ? "关闭海浪声" : "开启海浪声"}
               onClick={toggleSound}
             >
-              <AudioLines />
+              <InkIcon name="audio" />
               <span>{sound ? "海浪声已开" : "海浪声"}</span>
             </button>
             <button
@@ -410,7 +390,7 @@ export function App() {
               aria-label="海岛设置"
               onClick={() => setPanel("settings")}
             >
-              <SlidersHorizontal />
+              <InkIcon name="settings" />
             </button>
           </div>
         </div>
@@ -422,7 +402,7 @@ export function App() {
               className="harbor-hero"
               style={{
                 backgroundImage:
-                  "url(" + import.meta.env.BASE_URL + "harbor-night.webp)",
+                  "url(" + printAsset("harbor-counter") + ")",
               }}
             >
               <div className="hero-copy">
@@ -442,12 +422,10 @@ export function App() {
                 </p>
                 <button className="hero-cta" onClick={focusInput}>
                   {hasSession ? "回到这封来信" : "写下第一句"}
-                  <ArrowRight />
+                  <InkIcon name="arrow" />
                 </button>
               </div>
-              <div className="picture-credit">
-                <Waves /> 心屿夜邮局
-              </div>
+
             </section>
             <div className="landing-grid">
               <section className="scene-section" id="scenes">
@@ -456,13 +434,12 @@ export function App() {
                     <span className="overline">来信情境</span>
                     <h2>今天，想从哪里说起？</h2>
                   </div>
-                  <span className="corner-mark">
-                    <Compass />
+                  <span className="corner-mark" aria-hidden="true">
+                    <InkIcon name="compass" />
                   </span>
                 </div>
                 <div className="scene-list">
                   {scenes.slice(0, 4).map((s, i) => {
-                    const Icon = sceneIcons[i];
                     return (
                       <button
                         className={"scene " + sceneStyles[i]}
@@ -477,12 +454,11 @@ export function App() {
                         }}
                       >
                         <span className="scene-kind">
-                          <Icon />
                           {s.short}
                         </span>
                         <b>{s.title}</b>
                         <span className="scene-sub">{s.snippet}</span>
-                        <ArrowUpRight className="scene-arrow" />
+                        <InkIcon name="arrow" className="scene-arrow" />
                       </button>
                     );
                   })}
@@ -505,7 +481,7 @@ export function App() {
           <>
             <div className="session-heading">
               <button className="quiet" onClick={() => setHome(true)}>
-                <ChevronLeft />
+                <InkIcon name="back" />
                 回到夜邮局
               </button>
               <button
@@ -513,7 +489,7 @@ export function App() {
                 disabled={busy}
                 onClick={() => setPanel("reset")}
               >
-                <SquarePen />
+                <InkIcon name="nib" />
                 新来信
               </button>
             </div>
@@ -554,10 +530,10 @@ export function App() {
                 </div>
                 {safe ? (
                   <div className="urgent-banner">
-                    <LifeBuoy />
+                    <InkIcon name="help" />
                     <span>此刻优先联系真人支持。</span>
                     <button onClick={() => setPanel("help")}>
-                      打开求助资源
+                      打开求助资源 <InkIcon name="arrow" />
                     </button>
                   </div>
                 ) : (
@@ -566,7 +542,7 @@ export function App() {
                       reply?.suggestions.slice(0, 2).map((t) => (
                         <button key={t} onClick={() => void send(t)}>
                           {t}
-                          <ChevronRight />
+                          <InkIcon name="arrow" />
                         </button>
                       ))}
                   </div>
@@ -582,7 +558,7 @@ export function App() {
                     <span className="overline">随信手记</span>
                     <h2>我的信笺</h2>
                   </div>
-                  <Stamp />
+                  <InkIcon name="mail" />
                 </div>
                 {safe ? (
                   <section className="side-card">
@@ -596,14 +572,14 @@ export function App() {
                         aria-pressed={tab === "notes"}
                         onClick={() => setTab("notes")}
                       >
-                        <PencilLine />
+                        <InkIcon name="nib" />
                         随手记
                       </button>
                       <button
                         aria-pressed={tab === "reading"}
                         onClick={() => setTab("reading")}
                       >
-                        <BookOpen />
+                        <InkIcon name="book" />
                         知乎微光
                       </button>
                     </div>
@@ -611,7 +587,7 @@ export function App() {
                       <>
                         <div className="side-card">
                           <h3>我此刻的心情</h3>
-                          <p>选一个贴近自己的词。</p>
+                          <p>愿意的话，选一个贴近自己的词。</p>
                           <div className="moods">
                             {moods.map((m) => (
                               <button
@@ -620,12 +596,24 @@ export function App() {
                                 key={m}
                                 onClick={() => setMood(mood === m ? "" : m)}
                               >
-                                {m === mood && <Check />}
+                                {m === mood && <InkIcon name="check" />}
                                 {m}
                               </button>
                             ))}
                           </div>
                         </div>
+                        {pace === "listen" && !note && !editing ? (
+                          <div className="folded-note">
+                            <InkIcon name="nib" />
+                            <div>
+                              <h3>先把话说完</h3>
+                              <p>这页手记可以空着。</p>
+                              <button className="text-action" onClick={() => changePace("reflect")}>
+                                我想整理一句话 <InkIcon name="arrow" />
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
                         <div className="practice">
                           <span className="overline">换个角度 · CBT 练习</span>
                           <h3>给自己换一句话</h3>
@@ -656,7 +644,7 @@ export function App() {
                                     setEditing(false);
                                   }}
                                 >
-                                  <Check />
+                                  <InkIcon name="check" />
                                   夹进回信
                                 </button>
                               </div>
@@ -677,11 +665,12 @@ export function App() {
                                 }}
                               >
                                 {note ? "修改我留下的这句" : "试着改写这句"}
-                                <ArrowRight />
+                                <InkIcon name="arrow" />
                               </button>
                             </>
                           )}
                         </div>
+                        )}
                       </>
                     ) : (
                       <div className="side-card reading">
@@ -704,7 +693,7 @@ export function App() {
                               <small>知乎原文</small>
                               {community.title}
                             </span>
-                            <ArrowUpRight />
+                            <InkIcon name="external" />
                           </a>
                         )}
                         {reply?.beacons.length ? (
@@ -723,7 +712,7 @@ export function App() {
                                 </small>
                                 {b.questionTitle}
                               </span>
-                              <ArrowUpRight />
+                              <InkIcon name="external" />
                             </a>
                           ))
                         ) : (
@@ -733,7 +722,7 @@ export function App() {
                             rel="noreferrer"
                           >
                             日常情绪记录
-                            <ArrowUpRight />
+                            <InkIcon name="external" />
                           </a>
                         )}
                       </div>
@@ -745,9 +734,9 @@ export function App() {
                   disabled={!reply}
                   onClick={() => setPanel("letter")}
                 >
-                  <MailOpen />
+                  <InkIcon name="mail" />
                   查看我的回信
-                  <ArrowRight />
+                  <InkIcon name="arrow" />
                 </button>
               </aside>
             </div>
@@ -756,12 +745,12 @@ export function App() {
       </main>
       <footer className="footer">
         <span>
-          <Waves /> 看山心屿 · 知乎黑客松 S3
+          <InkIcon name="mail" /> 看山心屿 · 知乎黑客松 S3
         </span>
         <div>
-          <button onClick={() => setPanel("checkin")}>PHQ-4 轻自评</button>
-          <button onClick={() => setPanel("help")}>真人支持</button>
-          <button onClick={() => setPanel("about")}>体验说明</button>
+          <button onClick={() => setPanel("checkin")}><InkIcon name="book" />PHQ-4 轻自评</button>
+          <button onClick={() => setPanel("help")}><InkIcon name="help" />真人支持</button>
+          <button onClick={() => setPanel("about")}><InkIcon name="compass" />体验说明</button>
         </div>
       </footer>
       {status && (
@@ -779,6 +768,10 @@ export function App() {
             (reply ? (
               <IslandPostcard
                 first={letters[0]?.text || ""}
+                stamp={stamp}
+                onStamp={setStamp}
+                include={includeQuote}
+                onInclude={setIncludeQuote}
                 body={
                   reply.urgent
                     ? reply.letter
@@ -799,7 +792,7 @@ export function App() {
               />
             ) : (
               <div className="empty">
-                <MailOpen />
+                <InkIcon name="mail" />
                 <h3>信封还空着</h3>
                 <p>写下第一句后，看山会为这次对话准备一张私人明信片。</p>
                 <button
@@ -810,7 +803,7 @@ export function App() {
                   }}
                 >
                   去写第一句
-                  <ArrowRight />
+                  <InkIcon name="arrow" />
                 </button>
               </div>
             ))}
@@ -828,7 +821,7 @@ export function App() {
                 静态版的文字和手记仅在当前页面内存中。语音输入使用浏览器语音服务。知乎阅读卡区分社区原文与站内搜索；心理自评仅供自我观察。
               </p>
               <p>
-                刘看山形象来自知乎 S3 赛事素材。海岛插画由 AI 生成。语义模型采用{" "}
+                刘看山参照知乎 S3 赛事素材绘制。邮票、按键、信纸与图标均取自本作使用图像生成工具制作的印刷图稿。语义模型采用{" "}
                 <a
                   href="https://huggingface.co/minishlab/potion-multilingual-128M"
                   target="_blank"
@@ -853,29 +846,29 @@ export function App() {
           {panel === "settings" && (
             <div className="settings-list">
               <button onClick={() => setNight(!night)}>
-                {night ? <Sun /> : <Moon />}纸张主题{" "}
+                {night ? <InkIcon name="sun" /> : <InkIcon name="moon" />}纸张主题{" "}
                 <b>{night ? "深海夜色" : "晨光暖纸"}</b>
               </button>
               <button onClick={toggleSound}>
-                <Waves />
+                <InkIcon name="audio" />
                 海浪白噪音<b>{sound ? "已开启" : "已关闭"}</b>
               </button>
               <button
                 disabled={!("speechSynthesis" in window)}
                 onClick={toggleSpeech}
               >
-                <Volume2 />
+                <InkIcon name="audio" />
                 朗读看山回信<b>{speak ? "已开启" : "已关闭"}</b>
               </button>
               <button onClick={() => setPanel("checkin")}>
-                <ClipboardList />
+                <InkIcon name="book" />
                 PHQ-4 轻自评
-                <ChevronRight />
+                <InkIcon name="arrow" />
               </button>
               <button onClick={() => setPanel("help")}>
-                <LifeBuoy />
+                <InkIcon name="help" />
                 真人支持
-                <ChevronRight />
+                <InkIcon name="arrow" />
               </button>
             </div>
           )}

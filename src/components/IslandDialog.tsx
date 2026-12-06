@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { InkIcon } from "./InkIcon";
 
 export function IslandDialog({
   title,
@@ -15,8 +15,14 @@ export function IslandDialog({
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
+    const opener = document.activeElement;
     d?.showModal();
-    return () => d?.close();
+    return () => {
+      d?.close();
+      if (opener instanceof HTMLElement && opener.isConnected) {
+        opener.focus({ preventScroll: true });
+      }
+    };
   }, []);
   return (
     <dialog
@@ -43,7 +49,7 @@ export function IslandDialog({
       <header>
         <h2 id="island-dialog-title">{title}</h2>
         <button className="icon-btn" aria-label="关闭弹窗" onClick={onClose}>
-          <X />
+          <InkIcon name="close" />
         </button>
       </header>
       {children}

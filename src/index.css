@@ -42,7 +42,7 @@ input:focus-visible {
   outline: 3px solid #bf6d34;
   outline-offset: 3px;
 }
-svg {
+.ink-icon {
   width: 18px;
   height: 18px;
   stroke-width: 1.7;
@@ -122,7 +122,7 @@ textarea {
   background: #214d40;
   color: #f4e5ba;
 }
-.brand-icon svg {
+.brand-icon .ink-icon {
   width: 26px;
   height: 26px;
 }
@@ -177,7 +177,7 @@ textarea {
   background: var(--green);
   border-radius: 3px;
 }
-.mast nav svg {
+.mast nav .ink-icon {
   width: 16px;
 }
 .mast-tools {
@@ -280,7 +280,7 @@ textarea {
 .hero-cta:hover {
   background: #fff0ca;
 }
-.hero-cta svg {
+.hero-cta .ink-icon {
   width: 16px;
 }
 .picture-credit {
@@ -377,7 +377,7 @@ textarea {
   font-weight: 600;
   letter-spacing: 0.04em;
 }
-.scene-kind svg {
+.scene-kind .ink-icon {
   width: 16px;
   height: 16px;
 }
@@ -467,7 +467,7 @@ textarea {
   border-radius: 6px;
   min-height: 29px;
 }
-.pace svg {
+.pace .ink-icon {
   width: 14px;
   height: 14px;
 }
@@ -519,8 +519,8 @@ textarea {
 .primary:disabled {
   opacity: 0.68;
 }
-.primary svg,
-.mail-button svg {
+.primary .ink-icon,
+.mail-button .ink-icon {
   width: 16px;
 }
 .quiet,
@@ -538,7 +538,7 @@ textarea {
   color: var(--green);
   text-decoration: underline;
 }
-.quiet svg {
+.quiet .ink-icon {
   width: 15px;
 }
 .footer {
@@ -660,7 +660,7 @@ textarea {
   align-items: center;
   gap: 3px;
 }
-.suggestions svg {
+.suggestions .ink-icon {
   width: 12px;
 }
 .chat-controls {
@@ -692,7 +692,7 @@ textarea {
   padding: 22px;
   align-self: start;
 }
-.session-desk > .section-title > svg {
+.session-desk > .section-title > .ink-icon {
   width: 27px;
   height: 27px;
   color: var(--clay);
@@ -762,7 +762,7 @@ textarea {
   border-color: var(--green);
   background: var(--soft);
 }
-.moods svg {
+.moods .ink-icon {
   width: 12px;
 }
 .practice {
@@ -791,7 +791,7 @@ textarea {
   color: var(--green);
   font-weight: bold;
 }
-.text-action svg {
+.text-action .ink-icon {
   width: 14px;
 }
 .mail-button {
@@ -799,7 +799,7 @@ textarea {
   color: var(--btntext);
   width: 100%;
 }
-.mail-button svg:last-child {
+.mail-button .ink-icon:last-child {
   margin-left: auto;
 }
 .reading a {
@@ -817,7 +817,7 @@ textarea {
 .reading a:hover {
   text-decoration: underline;
 }
-.reading svg {
+.reading .ink-icon {
   width: 14px;
 }
 .island-dialog {
@@ -875,7 +875,7 @@ textarea {
   border-bottom: 1px solid var(--line);
 }
 .settings-list > button b,
-.settings-list > button > svg:last-child:not(:first-child) {
+.settings-list > button > .ink-icon:last-child:not(:first-child) {
   margin-left: auto;
   color: var(--green);
   font-size: 13px;
@@ -912,7 +912,7 @@ textarea {
   padding: 20px 0;
   text-align: center;
 }
-.empty > svg {
+.empty > .ink-icon {
   color: var(--clay);
   width: 34px;
   height: 34px;
@@ -1058,7 +1058,7 @@ textarea {
     height: 34px;
     border-radius: 9px 9px 9px 3px;
   }
-  .brand-icon svg {
+  .brand-icon .ink-icon {
     width: 21px;
   }
   .brand {
@@ -1080,8 +1080,8 @@ textarea {
     gap: 3px;
   }
   .mast nav .nav-about,
-  .mast nav svg,
-  .sound span {
+  .mast nav .ink-icon,
+  .sound span:not(.ink-icon) {
     display: none;
   }
   .mast-tools {
@@ -1094,7 +1094,7 @@ textarea {
     width: 30px;
     height: 30px;
   }
-  .mast-tools svg {
+  .mast-tools .ink-icon {
     width: 15px;
   }
   .shell {
