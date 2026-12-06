@@ -37,7 +37,7 @@ function loadModel() {
       const base = import.meta.env.BASE_URL + "model/";
       const responses = await Promise.all(
         ["tokens.json", "vectors.bin"].map((file) =>
-          fetch(base + file, { signal: AbortSignal.timeout(6000) }),
+          fetch(base + file, { signal: AbortSignal.timeout(90000) }),
         ),
       );
       if (responses.some((r) => !r.ok)) throw new Error("model unavailable");
@@ -70,7 +70,12 @@ export function warmModel() {
   void loadModel();
 }
 export async function probeScene(text: string) {
-  const model = await loadModel();
+  // Keep the same in-flight download for subsequent letters on a slow connection.
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  const model = await Promise.race([
+    loadModel(),
+    new Promise<null>((resolve) => { timeout = setTimeout(() => resolve(null), 750); }),
+  ]).finally(() => clearTimeout(timeout));
   if (!model) return { id: "", score: 0, margin: 0, loaded: false };
   const vec = encode(text, model);
   const scores = new Map<string, number>();
